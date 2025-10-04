@@ -1,0 +1,476 @@
+{
+  "name": "My workflow",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "d0424f7f-65be-4722-9437-77fbac98ea6f",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "operation": "extractHtmlContent",
+        "extractionValues": {
+          "values": [
+            {
+              "key": "relativeUrl",
+              "cssSelector": "li.js-Card a",
+              "returnValue": "attribute",
+              "attribute": "href",
+              "returnArray": true
+            },
+            {
+              "key": "companyName",
+              "cssSelector": "li.js-Card a",
+              "returnArray": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.html",
+      "typeVersion": 1.2,
+      "position": [
+        592,
+        144
+      ],
+      "id": "8154b2cd-6ac6-474a-8d7f-d5240189f9fc",
+      "name": "HTML"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "535639cf-832e-49f7-9fe7-bd21d428c15e",
+              "name": "fullUrl",
+              "value": "=https://re25.mapyourshow.com{{ $json.relativeUrl.trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "02f82d1e-964c-4dcd-96e7-9e062343133c",
+              "name": "companyName",
+              "value": "={{ $json.companyName }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1264,
+        144
+      ],
+      "id": "f04ffa69-9e3d-408f-a3e7-0777e7e8eba8",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Get the input data which is a single item\nconst item = items[0].json;\n\n// Get the two arrays from the input\nconst urls = item.relativeUrl;\nconst names = item.companyName;\n\n// Create a new empty array to hold our results\nconst newItems = [];\n\n// Loop through the arrays and combine them into new items\nfor (let i = 0; i < urls.length; i++) {\n  newItems.push({\n    json: {\n      relativeUrl: urls[i],\n      companyName: names[i]\n    }\n  });\n}\n\n// Return the new, correctly structured list of items\nreturn newItems;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        816,
+        144
+      ],
+      "id": "669a9bda-a042-4b6b-9745-f29351cca862",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "maxItems": 5
+      },
+      "type": "n8n-nodes-base.limit",
+      "typeVersion": 1,
+      "position": [
+        1040,
+        144
+      ],
+      "id": "d091c405-a491-4d1b-ab97-89ae1110ef91",
+      "name": "Limit"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://api.scraping-bot.io/scrape/raw-html",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "authorization",
+              "value": "Basic YW1pdC5zdHAyMDAxOkYxdDUyZG54TEVPdzBrRFBGdnBkNm9JTHQ="
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "url",
+              "value": "={{ $json.fullUrl }}"
+            },
+            {
+              "name": "options",
+              "value": "={{ {\"useChrome\": true, \"waitForNetworkRequests\": true} }}"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1488,
+        144
+      ],
+      "id": "5006590a-8b5e-4b94-921f-0d0f98afac0e",
+      "name": "Scrape Subpages",
+      "alwaysOutputData": false
+    },
+    {
+      "parameters": {
+        "operation": "extractHtmlContent",
+        "extractionValues": {
+          "values": [
+            {
+              "key": "address",
+              "cssSelector": "address.column.address",
+              "returnArray": true
+            },
+            {
+              "key": "website",
+              "cssSelector": ".column.contact-info.dynamicRowBorder a[href^=\"http\"]",
+              "returnValue": "attribute",
+              "attribute": "href",
+              "returnArray": true
+            },
+            {
+              "key": "UnformattedPhone",
+              "cssSelector": ".column.contact-info.dynamicRowBorder ul.list__icons li",
+              "skipSelectors": "svg",
+              "returnArray": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.html",
+      "typeVersion": 1.2,
+      "position": [
+        1712,
+        144
+      ],
+      "id": "6f5c2742-3ced-4579-8da7-323c0db7ddbb",
+      "name": "HTML1"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Loop through EACH item that comes into the node\nfor (const item of items) {\n  \n  // Get the array of text from the current item's 'UnformattedPhone' field\n  const phoneArray = item.json.UnformattedPhone;\n  let formattedPhone = null;\n\n  // This flexible regex can find various phone number formats\n  const phoneRegex = /\\+?\\d[\\d\\s-()]{7,}\\d/;\n\n  // Check if phoneArray is actually an array before looping\n  if (Array.isArray(phoneArray)) {\n    // Loop through each string in the array\n    for (const text of phoneArray) {\n      // Check if the current string looks like a phone number\n      if (phoneRegex.test(text.trim())) {\n        // If we find a match, save it and stop looking\n        formattedPhone = text.trim();\n        break;\n      }\n    }\n  }\n\n  // Add the clean phone number to a new field ON THE CURRENT ITEM\n  item.json.FormattedPhone = formattedPhone;\n}\n\n// Return the entire list of updated items\nreturn items;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1936,
+        144
+      ],
+      "id": "599c79e2-0894-4fec-a5a5-cb3ad70b4fae",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1i3m_vrkWOWQpRIQV86SdFncWtbb-8nCPY3jP4optPdk",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Sheet1"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Company Name",
+              "displayName": "Company Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Website",
+              "displayName": "Website",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Phone",
+              "displayName": "Phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Address",
+              "displayName": "Address",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2368,
+        144
+      ],
+      "id": "fcab0976-65f3-4323-9de3-ec68911d712b",
+      "name": "Append row in sheet",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "8z2YcaiMSKRdFfkW",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f941099b-4791-4dd3-83e5-e8ed7df13656",
+              "name": "Company Name",
+              "value": "={{ $('Code in JavaScript').item.json.companyName }}",
+              "type": "string"
+            },
+            {
+              "id": "d76b442e-1160-46ed-9b9c-2008b3b61362",
+              "name": "Website",
+              "value": "={{ Array.isArray($json.website) ? $json.website[0] : $json.website }}",
+              "type": "string"
+            },
+            {
+              "id": "a018116a-0a6a-461b-8608-5dd39855610c",
+              "name": "Phone",
+              "value": "={{ $json.FormattedPhone }}",
+              "type": "string"
+            },
+            {
+              "id": "c102d63d-076a-4d39-b0c3-2f20edc23c94",
+              "name": "Address",
+              "value": "={{ Array.isArray($json.address) ? $json.address[0].replace(/\\n+/g, ', ') : null }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {
+          "ignoreConversionErrors": false,
+          "dotNotation": false
+        }
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2144,
+        144
+      ],
+      "id": "5d724c36-194c-421d-80f5-e50cce6213db",
+      "name": "Edit Fields1"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://api.scraping-bot.io/scrape/raw-html",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "authorization",
+              "value": "Basic YW1pdC5zdHAyMDAxOkYxdDUyZG54TEVPdzBrRFBGdnBkNm9JTHQ="
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"url\": \"https://re25.mapyourshow.com/8_0/explore/exhibitor-gallery.cfm?featured=false\",\n  \"options\": {\n    \"useChrome\": true,\n    \"waitForNetworkRequests\": true\n  }\n}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        304,
+        0
+      ],
+      "id": "ebf8b24b-b9d5-4827-993f-9f270c8aee8f",
+      "name": "HTTP Request1",
+      "alwaysOutputData": false
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTML": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Limit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Scrape Subpages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Limit": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scrape Subpages": {
+      "main": [
+        [
+          {
+            "node": "HTML1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTML1": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields1": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request1": {
+      "main": [
+        [
+          {
+            "node": "HTML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "14278723-ebbc-42ea-bcb5-41163af75fee",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "64d8693259bbe5467a4665740d441db7bc985a85f80bdbed04775b4ff4f57adb"
+  },
+  "id": "zaoDM1SmTjRno0P7",
+  "tags": []
+}
